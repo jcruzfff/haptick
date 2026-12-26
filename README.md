@@ -42,6 +42,14 @@ Android has the Vibration API, so each haptic plays as its own
 for success, warning and error. Firefox on Android and desktop browsers
 can't vibrate, so haptick quietly does nothing there.
 
+### Native controls
+
+On the switch path, `attachTap` skips links with an href, labels, inputs,
+selects, textareas and form-associated submit or reset buttons, including
+their contents. This keeps the browser's default action intact. Use an explicit
+`type="button"` for a non-submit action inside a form. Attach after mounting
+and reattach if a button changes its form association or type.
+
 ## Run it locally
 
 ```sh
