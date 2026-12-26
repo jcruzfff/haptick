@@ -1,3 +1,4 @@
+export { createDetents, type DetentOptions } from './detents';
 export { attachTap, type TapOptions } from './tap';
 export { attachDrag, type DragOptions, type HapticDrag } from './drag';
 export { preventSwipeBack, SWIPE_BACK_GUARD_MOVES, type SwipeBackOptions } from './swipe-back';

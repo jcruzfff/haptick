@@ -56,6 +56,29 @@ Wi-Fi to feel the haptics; desktops can't vibrate.
 
 <a href="https://jcruzfff.github.io/haptick/"><img src=".github/assets/demo.webp" alt="The haptick demo: buttons, a slider, a drag pad, a carousel, a scrolling chip row and a slide-to-confirm control" width="100%"></a>
 
+## Slider and scrubber feedback
+
+```ts
+import { attachDrag, createDetents } from 'haptick';
+
+const drag = attachDrag(slider);
+const marks = createDetents({ steps: 20, hysteresis: 0.08, center: 'heavy', edge: 'burst' });
+
+// On pointer down, reset and sample the starting fraction.
+marks.reset();
+marks.update(startFraction);
+
+// In the move handler, pass the current fraction between 0 and 1.
+const cue = marks.update(fraction);
+if (cue) drag.tick(cue);
+```
+
+Use `marks.index` for the displayed mark. It starts at `null` and ranges
+from 0 through `steps`. Hysteresis defaults to zero. At 0.08, move 8% of
+a step beyond the halfway line before changing marks. A fast jump emits
+one cue, with an end stop taking priority over the center. The helper
+does not own the gesture or play anything by itself.
+
 ## Rules for good haptics
 
 1. **Tick on touch, not on outcome.** iOS can only tick under a finger, so the
