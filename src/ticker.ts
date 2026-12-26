@@ -76,7 +76,7 @@ export class SwitchDragTicker {
 
   constructor({ rtl = false, moveGap = SWITCH_BURST_MOVE_GAP }: SwitchDragTickerOptions = {}) {
     this.rtl = rtl;
-    this.moveGap = Math.max(1, moveGap);
+    this.moveGap = Number.isFinite(moveGap) ? Math.max(1, moveGap) : SWITCH_BURST_MOVE_GAP;
   }
 
   begin(now: number, checked: boolean): void {
@@ -93,9 +93,10 @@ export class SwitchDragTicker {
    *  with rather than trailing behind the finger. A burst replaces whatever
    *  is waiting, so it lands the moment it happens. */
   request(now: number, count = 1): SwitchDragStep {
-    if (!this.active) return { kind: 'none' };
-    this.queued =
-      count > 1 ? Math.min(MAX_IOS_TICKS, count) : Math.max(this.queued, Math.min(1, count));
+    // Fractions and NaN never reach zero when decremented by one.
+    const ticks = Math.round(count);
+    if (!this.active || !Number.isFinite(ticks) || ticks < 1) return { kind: 'none' };
+    this.queued = ticks > 1 ? Math.min(MAX_IOS_TICKS, ticks) : Math.max(this.queued, 1);
     return this.release(now);
   }
 

@@ -207,3 +207,30 @@ describe('tap guard', () => {
     expect(guard.acceptClick()).toBe(true);
   });
 });
+
+describe('invalid pattern inputs', () => {
+  it.each([NaN, Infinity, -1, 0, 0.25, 1.5])('bounds drag output for count %s', (count) => {
+    const ticker = new SwitchDragTicker({ moveGap: 1 });
+    ticker.begin(0, false);
+    const steps = [ticker.request(ARMED, count)];
+    for (let i = 1; i < 12; i++) steps.push(ticker.move(ARMED + i));
+    const expected = Number.isFinite(count) ? Math.max(0, Math.min(4, Math.round(count))) : 0;
+    expect(steps.filter(step => step.kind === 'place')).toHaveLength(expected);
+  });
+
+  it('ignores invalid requests without corrupting a queued burst', () => {
+    const ticker = new SwitchDragTicker({ moveGap: NaN });
+    ticker.begin(0, false);
+    ticker.request(0, 2);
+    ticker.request(1, NaN);
+    expect(ticker.move(ARMED).kind).toBe('place');
+    expect(ticker.move(ARMED + 1)).toEqual(none);
+    expect(ticker.move(ARMED + 2).kind).toBe('place');
+    expect(ticker.move(ARMED + 4)).toEqual(none);
+  });
+
+  it('falls back for a non-finite custom tick count or inherited property name', () => {
+    expect(resolveHaptic({ vibrate: 10, iosTicks: NaN }).iosTicks).toBe(1);
+    expect(resolveHaptic('constructor' as never)).toBe(PRESETS.light);
+  });
+});

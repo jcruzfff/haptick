@@ -67,6 +67,23 @@ Wi-Fi to feel the haptics; desktops can't vibrate.
 3. **Less is more.** Tick on meaningful steps such as detents, snap points
    and thresholds, not on every pixel.
 
+## Stopping a vibration
+
+On browsers with the Vibration API, pass an abort signal to stop a pattern early.
+
+```ts
+import { vibrate } from 'haptick';
+
+const controller = new AbortController();
+vibrate('warning', { signal: controller.signal });
+// When the operation is dismissed:
+controller.abort();
+```
+
+A newer accepted Haptick vibration supersedes the old signal. Muting or calling
+`cancelVibration()` stops the active vibration. The browser shares one vibration
+channel across the page. These calls have no effect on native iPhone switch ticks.
+
 ## Browser support
 
 | Platform | Taps | Drags |

@@ -46,7 +46,10 @@ export const PRESETS: Readonly<Record<HapticPreset, ResolvedHaptic>> = {
 };
 
 export function resolveHaptic(haptic: Haptic): ResolvedHaptic {
-  if (typeof haptic === 'string') return PRESETS[haptic] ?? PRESETS.light;
+  if (typeof haptic === 'string') {
+    return Object.prototype.hasOwnProperty.call(PRESETS, haptic) ? PRESETS[haptic] : PRESETS.light;
+  }
   const ticks = Math.round(haptic.iosTicks ?? 1);
-  return { vibrate: haptic.vibrate, iosTicks: Math.min(MAX_IOS_TICKS, Math.max(1, ticks)) };
+  const iosTicks = Number.isFinite(ticks) ? Math.min(MAX_IOS_TICKS, Math.max(1, ticks)) : 1;
+  return { vibrate: haptic.vibrate, iosTicks };
 }
