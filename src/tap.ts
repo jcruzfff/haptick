@@ -3,7 +3,6 @@ import type { Haptic } from './presets';
 import {
   INERT_HOST,
   createSwitch,
-  ensurePositioned,
   injectSheet,
   isRtl,
   on,
@@ -41,17 +40,19 @@ export function attachTap(
   const engine = hapticEngine();
   if (engine === 'none' || attached.has(host)) return noop;
   attached.add(host);
+  let detached = false;
   if (engine === 'vibrate') {
     const off = on(host, 'click', () => {
       if (!host.matches(INERT_HOST)) vibrate(haptic);
     });
     return () => {
+      if (detached) return;
+      detached = true;
       off();
       attached.delete(host);
     };
   }
 
-  ensurePositioned(host);
   const input = createSwitch(host, { debug });
   const guard = new TapGuard();
   let unwatch: (() => void) | null = null;
@@ -84,6 +85,8 @@ export function attachTap(
   injectSheet(input);
 
   return () => {
+    if (detached) return;
+    detached = true;
     finish();
     unbinds.forEach((unbind) => unbind());
     removeSwitch(input);

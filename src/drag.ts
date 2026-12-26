@@ -2,11 +2,11 @@ import { hapticEngine, isMuted, vibrate } from './engine';
 import { resolveHaptic, type Haptic } from './presets';
 import {
   createSwitch,
-  ensurePositioned,
   forwardTap,
   injectSheet,
   isRtl,
   on,
+  onInterrupt,
   park,
   removeSwitch,
   viewOf,
@@ -69,17 +69,25 @@ export function attachDrag(
 ): HapticDrag {
   const existing = attached.get(surface);
   if (existing) return existing;
+  let destroyed = false;
   if (hapticEngine() !== 'switch') {
-    return {
+    const handle: HapticDrag = {
       element: null,
       begin: () => undefined,
-      tick: (haptic = 'tick') => vibrate(haptic),
+      tick(haptic = 'tick') {
+        if (!destroyed) vibrate(haptic);
+      },
       end: () => undefined,
-      destroy: () => undefined,
+      destroy() {
+        if (destroyed) return;
+        destroyed = true;
+        attached.delete(surface);
+      },
     };
+    attached.set(surface, handle);
+    return handle;
   }
 
-  ensurePositioned(surface);
   const input = createSwitch(surface, { drag: true, zIndex, catchTouches, debug });
   const view = viewOf(input);
   let ticker: SwitchDragTicker | null = null;
@@ -95,29 +103,40 @@ export function attachDrag(
     ticker = null;
     input.style.transform = '';
   };
-  const begin = () => {
+  const start = (pointerId?: number) => {
     end();
-    if (isMuted()) return;
+    if (destroyed || isMuted()) return;
     const t = new SwitchDragTicker({ rtl: isRtl(input), moveGap });
     t.begin(performance.now(), input.checked);
     ticker = t;
+    // Manual begin() has no initiating event and retains its existing behavior.
+    const owns = (e: PointerEvent) => pointerId === undefined || e.pointerId === pointerId;
+    const finish = (e: PointerEvent) => {
+      if (owns(e)) end();
+    };
     const unbinds = [
+      onInterrupt(view, end),
       // Capture phase, so surfaces that stop propagation still count moves,
       // and before the surface's own handlers so their ticks join this move.
-      on(view, 'pointermove', () => leapfrog(t.move(performance.now())), {
-        capture: true,
-        passive: true,
-      }),
+      on<PointerEvent>(
+        view,
+        'pointermove',
+        (e) => {
+          if (owns(e)) leapfrog(t.move(performance.now()));
+        },
+        { capture: true, passive: true },
+      ),
       // End on the lift too, so a surface that misses its own pointerup
       // can't leave the switch parked out of reach.
-      on(view, 'pointerup', end, { capture: true }),
-      on(view, 'pointercancel', end, { capture: true }),
+      on(view, 'pointerup', finish, { capture: true }),
+      on(view, 'pointercancel', finish, { capture: true }),
     ];
     unbindDrag = () => unbinds.forEach((unbind) => unbind());
   };
 
   const guard = new TapGuard();
   const last = { x: 0, y: 0 };
+  let pendingTap = false;
   let unwatch: (() => void) | null = null;
   const finishTap = () => {
     unwatch?.();
@@ -126,9 +145,18 @@ export function attachDrag(
 
   const unbinds = [
     on<PointerEvent>(input, 'pointerdown', (e) => {
-      if (autoBegin) begin();
+      if (unwatch) {
+        // Two fingers on the same switch cannot identify one tap target.
+        pendingTap = false;
+        guard.cancel();
+        return;
+      }
+      if (autoBegin) {
+        if (ticker) return;
+        start(e.pointerId);
+      }
       if (!passTaps) return;
-      finishTap();
+      pendingTap = true;
       guard.down(e.clientX, e.clientY);
       last.x = e.clientX;
       last.y = e.clientY;
@@ -141,9 +169,9 @@ export function attachDrag(
     // the surface's ancestors must not read that as a tap.
     on<MouseEvent>(input, 'click', (e) => {
       e.stopPropagation();
-      if (!passTaps) return;
-      finishTap();
-      if (guard.acceptClick()) forwardTap(input, last.x, last.y);
+      if (!pendingTap) return;
+      pendingTap = false;
+      if (!unwatch && guard.acceptClick()) forwardTap(input, last.x, last.y);
     }),
   ];
   surface.appendChild(input);
@@ -151,12 +179,14 @@ export function attachDrag(
 
   const drag: HapticDrag = {
     element: input,
-    begin,
+    begin: () => start(),
     tick(haptic = 'tick') {
       if (ticker) leapfrog(ticker.request(performance.now(), resolveHaptic(haptic).iosTicks));
     },
     end,
     destroy() {
+      if (destroyed) return;
+      destroyed = true;
       end();
       finishTap();
       unbinds.forEach((unbind) => unbind());
