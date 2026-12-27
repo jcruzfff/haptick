@@ -1,6 +1,7 @@
 import qrcode from 'qrcode-generator';
 import {
   attachDrag,
+  createDetents,
   attachTap,
   hapticEngine,
   isMuted,
@@ -212,25 +213,21 @@ for (let i = 0; i <= MARKS; i += 1) {
   marks.push(mark);
 }
 
-/** The haptic for moving from mark `from` to mark `to`: a triple at either
- *  end, a double crossing the centre, a tick for every other mark. */
-function markHaptic(from: number, to: number): Haptic | null {
-  if (from === to) return null;
-  const crossed = (mark: number) => (to > from ? mark > from && mark <= to : mark < from && mark >= to);
-  if (crossed(0) || crossed(MARKS)) return 'error';
-  if (crossed(MID)) return 'heavy';
-  return 'tick';
-}
+const detents = createDetents({
+  steps: MARKS,
+  hysteresis: 0.08,
+  center: 'heavy',
+  edge: 'error',
+});
 
 const slider = $('slider');
 const thumb = $('thumb');
 const sliderValue = $('slider-value');
 const sliderTick = drag(slider);
 let sliderPointer: number | null = null;
-let sliderMark = MID;
 const renderSlider = (fraction: number) => {
   thumb.style.left = `calc(26px + (100% - 52px) * ${fraction})`;
-  const mark = Math.round(fraction * MARKS);
+  const mark = detents.index ?? MID;
   const value = mark - MID;
   sliderValue.textContent = value > 0 ? `+${value}` : String(value);
   sliderValue.classList.toggle('zero', value === 0);
@@ -243,19 +240,19 @@ const sliderFraction = (x: number) => {
   return clamp((x - rect.left) / rect.width, 0, 1);
 };
 slider.addEventListener('pointerdown', (e) => {
+  if (sliderPointer !== null) return;
   sliderPointer = e.pointerId;
   slider.setPointerCapture?.(e.pointerId);
   const fraction = sliderFraction(e.clientX);
-  sliderMark = Math.round(fraction * MARKS);
+  detents.reset();
+  detents.update(fraction);
   renderSlider(fraction);
   sliderTick('selection', { x: e.clientX, y: e.clientY });
 });
 slider.addEventListener('pointermove', (e) => {
   if (sliderPointer !== e.pointerId) return;
   const fraction = sliderFraction(e.clientX);
-  const mark = Math.round(fraction * MARKS);
-  const haptic = markHaptic(sliderMark, mark);
-  sliderMark = mark;
+  const haptic = detents.update(fraction);
   renderSlider(fraction);
   if (haptic) sliderTick(haptic, { x: e.clientX, y: e.clientY });
 });
