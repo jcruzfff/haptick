@@ -54,6 +54,32 @@ describe('attachTap on iOS', () => {
     expect(button.querySelector('input')).toBeNull();
   });
 
+  it.each(['submit', 'reset'])('preserves the native form %s action', action => {
+    document.body.innerHTML = '<form id="f"></form><button form="f">Go</button>';
+    const button = document.querySelector('button')!;
+    if (action === 'reset') button.type = 'reset';
+    const handler = vi.fn((event: Event) => event.preventDefault());
+    button.form!.addEventListener(action, handler);
+    attachTap(button);
+    expect(button.querySelector('[switch]')).toBeNull();
+    button.click();
+    expect(handler).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps native links, labels and their contents free of switches', () => {
+    document.body.innerHTML = '<a href="#next"><span>Next</span></a><label><input>Save</label>';
+    document.querySelectorAll<HTMLElement>('a, span, label, input').forEach(host => attachTap(host));
+    expect(document.querySelector('[switch]')).toBeNull();
+  });
+
+  it('still covers an explicit non-submit button in a form', () => {
+    document.body.innerHTML = '<form><button type="button">Preview</button></form>';
+    const button = document.querySelector('button')!;
+    const detach = attachTap(button);
+    expect(button.querySelector('input[switch]')).not.toBeNull();
+    detach();
+  });
+
   it('lets a tap reach the host', () => {
     const button = document.body.appendChild(document.createElement('button'));
     const onClick = vi.fn();
