@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { attachDrag } from '../src/drag';
-import { cancelVibration, resetHapticEngine, setMuted, vibrate } from '../src/engine';
+import { resetHapticEngine, setMuted, vibrate } from '../src/engine';
 import { PRESETS } from '../src/presets';
 import { preventSwipeBack } from '../src/swipe-back';
 import { attachTap } from '../src/tap';
@@ -231,7 +231,7 @@ describe('attachDrag on Android', () => {
   });
 });
 
-it('ignores invalid Android durations and still allows explicit cancellation', () => {
+it('ignores invalid Android durations and allows zero', () => {
   useEngine('vibrate');
   vibrate({ vibrate: -1 });
   vibrate({ vibrate: [20, NaN, 10] });
@@ -240,72 +240,6 @@ it('ignores invalid Android durations and still allows explicit cancellation', (
   expect(navigator.vibrate).not.toHaveBeenCalled();
   vibrate({ vibrate: 0 });
   expect(navigator.vibrate).toHaveBeenCalledWith(0);
-});
-
-describe('Android vibration cancellation', () => {
-  beforeEach(() => useEngine('vibrate'));
-  afterEach(() => {
-    resetHapticEngine();
-    vi.useRealTimers();
-  });
-
-  it('cancels only the most recent accepted request', () => {
-    const old = new AbortController();
-    const current = new AbortController();
-    vibrate('error', { signal: old.signal });
-    vibrate('success', { signal: current.signal });
-    old.abort();
-    expect(navigator.vibrate).toHaveBeenCalledTimes(2);
-    current.abort();
-    cancelVibration();
-    expect(navigator.vibrate).toHaveBeenCalledTimes(3);
-    expect(navigator.vibrate).toHaveBeenLastCalledWith(0);
-  });
-
-  it('does not replace playback when an incoming request is aborted or refused', () => {
-    const current = new AbortController();
-    const aborted = new AbortController();
-    aborted.abort();
-    vibrate('warning', { signal: current.signal });
-    vibrate('tick', { signal: aborted.signal });
-    vi.mocked(navigator.vibrate).mockReturnValueOnce(false);
-    vibrate('heavy');
-    current.abort();
-    expect(navigator.vibrate).toHaveBeenCalledTimes(3);
-    expect(navigator.vibrate).toHaveBeenLastCalledWith(0);
-  });
-
-  it('cleans up the signal when playback ends, excluding a final pause', () => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-    const { signal } = new AbortController();
-    const remove = vi.spyOn(signal, 'removeEventListener');
-    vibrate({ vibrate: [15, 40, 10, 100] }, { signal });
-    vi.advanceTimersByTime(65);
-    expect(remove).toHaveBeenCalledWith('abort', expect.any(Function));
-    cancelVibration();
-    expect(navigator.vibrate).toHaveBeenCalledTimes(1);
-  });
-
-  it.each(['local', 'storage'])('stops a playing pattern on %s mute', source => {
-    vibrate('error');
-    if (source === 'local') setMuted(true);
-    else {
-      window.localStorage.setItem('haptick:muted', '1');
-      window.dispatchEvent(new StorageEvent('storage', { key: 'haptick:muted' }));
-    }
-    vibrate('heavy');
-    expect(navigator.vibrate).toHaveBeenCalledTimes(2);
-    expect(navigator.vibrate).toHaveBeenLastCalledWith(0);
-  });
-
-  it('does not cancel an expired tick or schedule timers for ordinary playback', () => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-    vibrate('light');
-    expect(vi.getTimerCount()).toBe(0);
-    now += 100;
-    cancelVibration();
-    expect(navigator.vibrate).toHaveBeenCalledTimes(1);
-  });
 });
 
 describe('preventSwipeBack', () => {

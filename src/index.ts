@@ -2,7 +2,6 @@ export { attachTap, type TapOptions } from './tap';
 export { attachDrag, type DragOptions, type HapticDrag } from './drag';
 export { preventSwipeBack, SWIPE_BACK_GUARD_MOVES, type SwipeBackOptions } from './swipe-back';
 export {
-  cancelVibration,
   hapticEngine,
   isMuted,
   onMutedChange,
