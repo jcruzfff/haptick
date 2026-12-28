@@ -145,6 +145,11 @@ export function attachDrag(
 
   const unbinds = [
     on<PointerEvent>(input, 'pointerdown', (e) => {
+      // A new primary touch recovers from a missed pointerup or pointercancel.
+      if (e.isPrimary) {
+        finishTap();
+        if (autoBegin) end();
+      }
       if (unwatch) {
         // Two fingers on the same switch cannot identify one tap target.
         pendingTap = false;

@@ -178,6 +178,44 @@ describe('attachDrag on iOS', () => {
     expect(input.style.transform).toBe('');
   });
 
+  it('recovers drag ticks on a new primary touch after a lost pointerup', () => {
+    const surface = document.body.appendChild(document.createElement('div'));
+    const drag = attachDrag(surface);
+    const input = drag.element!;
+    try {
+      input.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 1, isPrimary: true }));
+      input.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 2, isPrimary: true }));
+      drag.tick();
+      now += SWITCH_TRACKING_ARM_MS;
+      window.dispatchEvent(pointer('pointermove', 20, 10, 2));
+      expect(input.style.transform).toBe('translateX(-10000px)');
+      window.dispatchEvent(pointer('pointerup', 20, 10, 2));
+      expect(input.style.transform).toBe('');
+    } finally {
+      drag.destroy();
+    }
+  });
+
+  it('forwards the next primary tap once after a lost pointerup', () => {
+    const surface = document.body.appendChild(document.createElement('div'));
+    const button = surface.appendChild(document.createElement('button'));
+    const clicked = vi.fn();
+    button.addEventListener('click', clicked);
+    document.elementFromPoint = vi.fn(() => button);
+    const drag = attachDrag(surface, { passTaps: true });
+    const input = drag.element!;
+    try {
+      input.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 1, isPrimary: true }));
+      input.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 2, isPrimary: true }));
+      window.dispatchEvent(pointer('pointerup', 0, 0, 2));
+      input.click();
+      input.click();
+      expect(clicked).toHaveBeenCalledTimes(1);
+    } finally {
+      drag.destroy();
+    }
+  });
+
   it.each(['pointermove', 'pointerup', 'pointercancel', 'pointerdown'])(
     'keeps an active drag intact on another pointer’s %s',
     (type) => {
