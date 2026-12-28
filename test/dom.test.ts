@@ -72,6 +72,23 @@ describe('attachTap on iOS', () => {
     expect(document.querySelector('[switch]')).toBeNull();
   });
 
+  it.each([
+    '<button popovertarget="p"><span>Menu</span></button><div id="p" popover></div>',
+    '<button commandfor="d" command="show-modal"><span>Open</span></button><dialog id="d"></dialog>',
+    '<details><summary><span>More</span></summary></details>',
+  ])('keeps controls the browser opens itself free of switches: %s', html => {
+    document.body.innerHTML = html;
+    document.querySelectorAll<HTMLElement>('button, summary, span').forEach(host => attachTap(host));
+    expect(document.querySelector('[switch]')).toBeNull();
+  });
+
+  it('still covers a plain button inside a summary', () => {
+    document.body.innerHTML = '<details><summary>More <button>Copy</button></summary></details>';
+    const detach = attachTap(document.querySelector('button')!);
+    expect(document.querySelector('button > input[switch]')).not.toBeNull();
+    detach();
+  });
+
   it('still covers an explicit non-submit button in a form', () => {
     document.body.innerHTML = '<form><button type="button">Preview</button></form>';
     const button = document.querySelector('button')!;

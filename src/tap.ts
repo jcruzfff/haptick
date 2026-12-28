@@ -28,11 +28,14 @@ const noop = () => undefined;
 const attached = new WeakSet<HTMLElement>();
 
 // A checkbox becomes the activation target. Its click bubbles, but the
-// browser no longer follows the link or runs the form's default action.
+// browser no longer follows the link, submits the form, opens the popover or
+// expands the details.
 function needsNativeActivation(host: HTMLElement): boolean {
   if (host.closest('a[href], label, input, select, textarea')) return true;
-  const button = host.closest('button');
-  return !!button?.form && button.type !== 'button';
+  // The nearest one wins: a button inside a summary doesn't toggle it.
+  const control = host.closest<HTMLButtonElement>('button, details > summary');
+  if (control?.matches('summary, [popovertarget], [commandfor]')) return true;
+  return !!control?.form && control.type !== 'button';
 }
 
 /** Tap haptics for a button, tab, chip or card. Returns a function that

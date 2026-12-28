@@ -44,9 +44,9 @@ can't vibrate, so haptick quietly does nothing there.
 
 ### Native controls
 
-On the switch path, `attachTap` skips links with an href, labels, inputs,
-selects, textareas and form-associated submit or reset buttons, including
-their contents. This keeps the browser's default action intact. Use an explicit
+On iPhone, `attachTap` skips links with an href, labels, form fields, submit
+and reset buttons, popover and command buttons, and `<summary>`, including
+their contents. They keep working, without a tick. Use an explicit
 `type="button"` for a non-submit action inside a form. Attach after mounting
 and reattach if a button changes its form association or type.
 
