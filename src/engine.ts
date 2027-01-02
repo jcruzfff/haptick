@@ -95,13 +95,23 @@ function notifyMuted(value: boolean): void {
   for (const listener of muteListeners) listener(value);
 }
 
+function validDuration(ms: number): boolean {
+  return Number.isFinite(ms) && ms >= 0;
+}
+
 /** Vibrates on Android. A no-op on iOS, where a tick needs a switch under the
  *  finger, and wherever haptics are unsupported or muted. Use it for
  *  feedback that arrives without a touch, like a server confirming an order. */
 export function vibrate(haptic: Haptic): void {
   if (hapticEngine() !== 'vibrate' || isMuted()) return;
   try {
-    navigator.vibrate(resolveHaptic(haptic).vibrate as number | number[]);
+    const pattern = resolveHaptic(haptic).vibrate;
+    if (typeof pattern === 'number') {
+      if (!validDuration(pattern)) return;
+    } else {
+      for (const ms of pattern) if (!validDuration(ms)) return;
+    }
+    navigator.vibrate(pattern as number | number[]);
   } catch {
     /* blocked before the first user activation: haptics are purely additive */
   }
