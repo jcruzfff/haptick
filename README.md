@@ -35,6 +35,9 @@ WebKit plays the system haptic every time a finger flips one.
 Since iOS 26.5, a click from script no longer ticks, which is what most
 "iOS haptics" snippets rely on. haptick only ever uses real touches.
 
+The switch uses the host's corner radius at attachment time. Reattach
+if you change the shape of the control.
+
 ### Android
 
 Android has the Vibration API, so each haptic plays as its own
